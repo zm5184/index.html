@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>🌸 九州家庭旅遊</title>
+
+<!-- PWA & iPhone 安裝支援 -->
+<link rel="manifest" href="manifest.json">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="九州旅遊">
+<meta name="theme-color" content="#0f0f17">
+<link rel="apple-touch-icon" href="icon.svg">
+
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f0f17;
+    --card: #1a1a2e;
+    --accent: #ff6b9d;
+    --accent2: #c084fc;
+    --accent3: #38bdf8;
+    --green: #4ade80;
+    --yellow: #fbbf24;
+    --text: #f0f0f8;
+    --muted: #8b8ba7;
+    --border: rgba(255,255,255,0.08);
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html { height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Noto Sans TC', -apple-system, sans-serif;
+    min-height: 100vh;
+    max-width: 430px;
+    margin: 0 auto;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Install Banner */
+  #install-banner {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 999;
+    background: linear-gradient(135deg, #ff6b9d, #c084fc);
+    padding: 12px 16px;
+    padding-top: calc(12px + var(--safe-top));
+    text-align: center;
+    font-size: 13px;
+    font-weight: 600;
+    color: white;
+    animation: slideDown 0.4s ease;
+  }
+  @keyframes slideDown { from { transform: translateY(-100%); } to { transform: translateY(0); } }
+
+  /* Header */
+  .header {
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+    padding: 16px 16px 14px;
+    padding-top: calc(16px + var(--safe-top));
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(20px);
+  }
+  .header-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .trip-title { font-size: 20px; font-weight: 900; }
+  .trip-title span { color: var(--accent); }
+  .trip-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .header-badges { display: flex; gap: 6px; }
+  .badge {
+    background: rgba(255,255,255,0.07);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 4px 10px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  /* Day Tabs */
+  .day-tabs {
+    display: flex; gap: 7px;
+    overflow-x: auto; scrollbar-width: none;
+    padding: 0 2px 2px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .day-tabs::-webkit-scrollbar { display: none; }
+  .day-tab {
+    flex-shrink: 0;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 7px 12px;
+    font-size: 11px;
+    cursor: pointer;
+    text-align: center;
+    color: var(--muted);
+    min-width: 58px;
+    transition: all 0.2s;
+    user-select: none;
+  }
+  .day-tab.active { background: var(--accent); border-color: var(--accent); color: white; font-weight: 700; }
+  .day-tab .day-num { font-weight: 700; font-size: 12px; }
+  .day-tab .day-label { font-size: 10px; margin-top: 1px; }
+
+  /* View Toggle */
+  .view-toggle {
+    display: flex; margin: 10px 16px 0;
+    background: rgba(255,255,255,0.04);
+    border-radius: 10px; padding: 3px;
+    border: 1px solid var(--border);
+  }
+  .view-btn {
+    flex: 1; text-align: center; padding: 7px;
+    border-radius: 8px; font-size: 13px;
+    cursor: pointer; color: var(--muted);
+    transition: all 0.2s; user-select: none;
+  }
+  .view-btn.active {
+    background: var(--card); color: var(--text);
+    font-weight: 600; box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+  }
+
+  /* Content */
+  .content { padding: 14px; }
+
+  /* Day Header */
+  .day-header {
+    display: flex; align-items: center; gap: 10px;
+    margin-bottom: 14px; padding: 12px 14px;
+    background: linear-gradient(135deg, rgba(255,107,157,0.15), rgba(192,132,252,0.15));
+    border: 1px solid rgba(255,107,157,0.25); border-radius: 14px;
+  }
+  .day-header-icon { font-size: 22px; }
+  .day-header-text .date { font-size: 14px; font-weight: 700; }
+  .day-header-text .subtitle { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  /* Timeline */
+  .timeline { position: relative; }
+  .timeline::before {
+    content: ''; position: absolute;
+    left: 20px; top: 0; bottom: 0; width: 2px;
+    background: linear-gradient(to bottom, var(--accent), var(--accent2), var(--accent3));
+    opacity: 0.25;
+  }
+
+  /* Event Card */
+  .event-wrapper {
+    display: flex; gap: 10px; margin-bottom: 10px;
+    animation: fadeUp 0.35s ease both;
+  }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .event-dot-col {
+    display: flex; flex-direction: column; align-items: center;
+    width: 42px; flex-shrink: 0; padding-top: 13px;
+  }
+  .event-dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--bg); z-index: 1; }
+  .event-time { font-size: 10px; color: var(--muted); margin-top: 4px; font-weight: 600; white-space: nowrap; }
+
+  .event-card {
+    flex: 1; background: var(--card);
+    border: 1px solid var(--border); border-radius: 14px;
+    padding: 12px; position: relative; overflow: hidden;
+    transition: transform 0.15s;
+  }
+  .event-card:active { transform: scale(0.98); }
+  .event-card::before {
+    content: ''; position: absolute; left: 0; top: 0; bottom: 0;
+    width: 3px; border-radius: 3px 0 0 3px;
+  }
+  .event-card.sightseeing::before { background: var(--accent2); }
+  .event-card.food::before { background: var(--accent); }
+  .event-card.transport::before { background: var(--accent3); }
+  .event-card.hotel::before { background: var(--green); }
+  .event-card.nature::before { background: var(--yellow); }
+
+  .event-card-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 5px; }
+  .event-name { font-size: 15px; font-weight: 700; }
+  .event-name-jp { font-size: 10px; color: var(--muted); margin-top: 1px; }
+  .event-free {
+    background: rgba(74,222,128,0.15); color: var(--green);
+    border: 1px solid rgba(74,222,128,0.25); border-radius: 6px;
+    padding: 2px 7px; font-size: 10px; font-weight: 600;
+    flex-shrink: 0; margin-left: 6px;
+  }
+  .event-desc { font-size: 12px; color: var(--muted); line-height: 1.55; margin-bottom: 8px; }
+
+  /* Tags */
+  .event-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+  .tag { padding: 3px 9px; border-radius: 6px; font-size: 10px; font-weight: 600; }
+  .tag.sightseeing { background: rgba(192,132,252,0.15); color: var(--accent2); border: 1px solid rgba(192,132,252,0.25); }
+  .tag.food { background: rgba(255,107,157,0.15); color: var(--accent); border: 1px solid rgba(255,107,157,0.25); }
+  .tag.transport { background: rgba(56,189,248,0.15); color: var(--accent3); border: 1px solid rgba(56,189,248,0.25); }
+  .tag.note { background: rgba(251,191,36,0.12); color: var(--yellow); border: 1px solid rgba(251,191,36,0.2); }
+  .tag.free { background: rgba(74,222,128,0.12); color: var(--green); border: 1px solid rgba(74,222,128,0.2); }
+
+  /* Recommend */
+  .recommend { background: rgba(255,255,255,0.03); border-radius: 9px; padding: 9px 11px; margin-top: 7px; }
+  .recommend-title { font-size: 11px; color: var(--accent); font-weight: 700; margin-bottom: 5px; }
+  .recommend-item {
+    font-size: 11px; color: var(--muted); padding: 2px 0 2px 10px;
+    position: relative; line-height: 1.5;
+  }
+  .recommend-item::before { content: '·'; position: absolute; left: 0; color: var(--accent); }
+
+  /* Action Buttons */
+  .action-btns { display: flex; gap: 5px; margin-top: 9px; }
+  .action-btn {
+    flex: 1; background: rgba(255,255,255,0.05);
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 7px 3px; font-size: 10px; text-align: center;
+    cursor: pointer; color: var(--muted);
+    transition: background 0.15s;
+  }
+  .action-btn:active { background: rgba(255,255,255,0.12); }
+
+  /* Transport connector */
+  .transport-card {
+    display: flex; align-items: center; gap: 8px;
+    background: rgba(56,189,248,0.06);
+    border: 1px solid rgba(56,189,248,0.15);
+    border-radius: 9px; padding: 9px 12px;
+    margin: 4px 0 10px 52px; font-size: 11px; color: var(--accent3);
+  }
+
+  /* Bottom Nav */
+  .bottom-nav {
+    position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+    width: 100%; max-width: 430px;
+    background: rgba(15,15,23,0.96);
+    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(20px);
+    border-top: 1px solid var(--border);
+    display: flex;
+    padding: 10px 0;
+    padding-bottom: calc(10px + var(--safe-bottom));
+  }
+  .nav-item { flex: 1; text-align: center; cursor: pointer; padding: 5px; }
+  .nav-icon { font-size: 20px; }
+  .nav-label { font-size: 10px; color: var(--muted); margin-top: 2px; }
+  .nav-item.active .nav-label { color: var(--accent); }
+  .nav-add { flex: 1; display: flex; justify-content: center; align-items: center; }
+  .nav-add-btn {
+    width: 42px; height: 42px;
+    background: var(--accent); border-radius: 13px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; color: white;
+    box-shadow: 0 4px 16px rgba(255,107,157,0.4);
+  }
+
+  .spacer { height: 90px; }
+  .overview { display: none; }
+  .overview.active { display: block; }
+  .itinerary-list.hidden { display: none; }
+
+  /* Summary */
+  .summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+  .summary-card { background: var(--card); border: 1px solid var(--border); border-radius: 13px; padding: 13px; }
+  .summary-card .s-label { font-size: 10px; color: var(--muted); margin-bottom: 3px; }
+  .summary-card .s-value { font-size: 22px; font-weight: 900; }
+  .summary-card .s-unit { font-size: 11px; color: var(--muted); margin-left: 2px; }
+
+  .trip-overview-card {
+    background: linear-gradient(135deg, rgba(255,107,157,0.13), rgba(192,132,252,0.08));
+    border: 1px solid rgba(255,107,157,0.2); border-radius: 14px;
+    padding: 14px; margin-bottom: 12px;
+  }
+  .trip-overview-card h3 { font-size: 13px; color: var(--accent); margin-bottom: 9px; font-weight: 700; }
+  .city-row {
+    display: flex; align-items: center; gap: 8px;
+    padding: 5px 0; border-bottom: 1px solid var(--border); font-size: 12px;
+  }
+  .city-row:last-child { border-bottom: none; }
+  .city-dates { color: var(--muted); font-size: 10px; flex: 1; text-align: right; }
+
+  .event-wrapper:nth-child(1){animation-delay:0s}
+  .event-wrapper:nth-child(2){animation-delay:.06s}
+  .event-wrapper:nth-child(3){animation-delay:.12s}
+  .event-wrapper:nth-child(4){animation-delay:.18s}
+  .event-wrapper:nth-child(5){animation-delay:.24s}
+  .event-wrapper:nth-child(6){animation-delay:.30s}
+  .event-wrapper:nth-child(7){animation-delay:.36s}
+  .event-wrapper:nth-child(8){animation-delay:.42s}
+</style>
+</head>
+<body>
+
+<!-- iOS Install Hint -->
+<div id="install-banner">
+  📲 點擊下方 Safari 分享按鈕 → 「加入主畫面」即可安裝為 APP ✕
+</div>
+
+<!-- Header -->
+<div class="header">
+  <div class="header-top">
+    <div>
+      <div class="trip-title">🌸 九州家庭<span>旅遊</span></div>
+      <div class="trip-meta">6天5夜・Kyushu, Japan・2025.7.5–7.10</div>
+    </div>
+    <div class="header-badges">
+      <div class="badge">👨‍👩‍👧 4名</div>
+      <div class="badge">🔒 私密</div>
+    </div>
+  </div>
+  <div class="day-tabs" id="dayTabs">
+    <div class="day-tab active" onclick="switchDay(0)"><div class="day-num">✈️ 第1天</div><div class="day-label">7/5 日</div></div>
+    <div class="day-tab" onclick="switchDay(1)"><div class="day-num">🏯 第2天</div><div class="day-label">7/6 一</div></div>
+    <div class="day-tab" onclick="switchDay(2)"><div class="day-num">🌋 第3天</div><div class="day-label">7/7 二</div></div>
+    <div class="day-tab" onclick="switchDay(3)"><div class="day-num">🏞️ 第4天</div><div class="day-label">7/8 三</div></div>
+    <div class="day-tab" onclick="switchDay(4)"><div class="day-num">🐻 第5天</div><div class="day-label">7/9 四</div></div>
+    <div class="day-tab" onclick="switchDay(5)"><div class="day-num">🏠 第6天</div><div class="day-label">7/10 五</div></div>
+  </div>
+</div>
+
+<!-- View Toggle -->
+<div class="view-toggle">
+  <div class="view-btn active" id="btnItinerary" onclick="showView('itinerary')">📋 行程</div>
+  <div class="view-btn" id="btnOverview" onclick="showView('overview')">🗺️ 總覽</div>
+</div>
+
+<!-- Content -->
+<div class="content">
+  <div class="itinerary-list" id="itineraryView">
+
+    <!-- ===== DAY 1 ===== -->
+    <div class="day-content" id="day0">
+      <div class="day-header"><div class="day-header-icon">✈️</div><div class="day-header-text"><div class="date">7月5日（日）出發日</div><div class="subtitle">高雄 → 福岡・抵達市區</div></div></div>
+      <div class="timeline">
+        <div class="event-wrapper">
+          <div class="event-dot-col"><div class="event-dot" style="background:#38bdf8"></div><div class="event-time">11:20</div></div>
+          <div class="event-card transport">
+            <div class="event-card-header"><div><div class="event-name">抵達小港機場</div><div class="event-name-jp">高雄國際機場辦理登機</div></div></div>
+            <div class="event-desc">建議 11:20 前抵達機場完成報到手續</div>
+            <div class="event-tags"><span class="tag transport">✈️ 交通</span><span class="tag note">⚠️ 提早到達</span></div>
+          </div>
+        </div>
+        <div class="event-wrapper">
+          <div class="event-dot-col"><div class="event-dot" style="background:#38bdf8"></div><div class="event-time">13:20</div></div>
+          <div class="event-card transport">
+            <div class="event-card-header"><div><div class="event-name">IT270 起飛</div><div class="event-name-jp">高雄小港 → 福岡機場</div></div></div>
+            <div class="event-desc">台灣虎航，航班時間約 1.5 小時</div>
+            <div class="event-tags"><span class="tag transport">✈️ 飛行</span></div>
+          </div>
+        </div>
+        <div class="event-wrapper">
+          <div class="event-dot-col"><div class="event-dot" style="background:#38bdf8"></div><div class="event-time">17:05</div></div>
+          <div class="event-card transport">
+            <div class="event-card-header"><div><div class="event-name">抵達福岡機場</div><div class="event-name-jp">福岡空港・入境手續</div></div></div>
+            <div class="event-desc">辦理入境、領取行李，搭乘地鐵前往市區（約 5 分鐘）</div>
+            <div class="event-tags"><span class="tag transport">🚇 地鐵</span></div>
+          </div>
+        </div>
+        <div class="event-wrapper">
+          <div class="event-dot-col"><div class="event-dot" style="background:#4ade80"></div><div class="event-time">18:30</div></div>
+          <div class="event-card hotel">
+            <div class="event-card-header"><div><div class="event-name">飯店 Check-in</div><div class="event-name-jp">福岡市區・天神周邊</div></div></div>
+            <div class="event-desc">放置行李後前往天神・中洲屋台街，感受博多夜晚氛圍</div>
+            <div class="event-tags"><span class="tag free">🏨 住宿</span><span class="tag food">🍜 晚餐</span></div>
+            <div class="recommend"><div class="recommend-title">🎯 推薦</div>
+              <div class="recommend-item">中洲屋台 — 博多拉麵 / 牛腸鍋，露天用餐超有氣氛</div>
+              <div class="recommend-item">天神地下街 — 深夜商店逛街掃貨</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== DAY 2 ===== -->
+    <div class="day-content" id="day1" style="display:none">
+      <div class="day-header"><div class="day-header-icon">🏯</div><div class="day-header-text"><div class="date">7月6日（一）福岡市區 → 鹿兒島</div><div class="subtitle">文化觀光・自駕出發</div></div></div>
+      <div class="timeline">
+        <div class="event-wrapper">
+          <div class="event-dot-col"><div class="event-dot" style="background:#c084fc"></div><div class="event-time">09:30</div></div>
+          <div class="event-card sightseeing">
+            <div class="event-card-header"><div><div class="event-name">福岡市區遊覽</div><div class="event-name-jp">地鐵 / 公車一日券</div></div></div>
+            <div class="event-desc">輕鬆逛福岡市中心，感受博多文化氛圍</div>
+            <div class="event-tags"><span class="tag sightseeing">🏛️ 觀光</span></div>
+          </div>
+        </div>
+        <div class="event-wrapper">
+          <div class="event-dot-col"><div class="event-dot" style="background:#c084fc"></div><div class="event-time">10:30</div></div>
+          <div class="event-card sightseeing">
+            <div class="event-card-header"><div><div class="event-name">櫛田神社・運河城</div><div class="event-name-jp">櫛田神社・キャナルシティ博多</div></div></div>
+            <div class="event-desc">博多守護神社 + 常設博多祇園山笠展示，山笠高達 15m！再逛運河城購物中心</div>
+            <div class="event-tags"><span class="tag sightseeing">⛩️ 神社</span><span class="tag free">免費</span><span class="tag food">🛍️ 購物</span></div>
+            <div class="recommend"><div class="recommend-title">🎯 推薦地點</div>
+              <div class="recommend-item">博多千年門 — 石牌坊拍照打卡</div>
+              <div class="recommend-item">運河城噴水廣場 — 整點噴水表演</div>
+            </div>
+            <div class="action-btns">
+              <div class="action-btn">🗺️ 導航</div>
+              <div class="action-btn">🍽️ 附近餐廳</div>
+              <div class="action-btn">📍 附近景點</div>
+            </div>
+          </div>
+        </div>
+        <div class="transport-card">🚶 步行 10分鐘 → 博多車站</div>
+        <div class="event-wrapper">
+          <div class="event-dot-col"><div class="event-dot" style="background:#38bdf8"></div><div class="event-time">13:00</div></div>
+          <div class="event-card transport">
+            <div class="event-card-header"><div><div class="event-name">博多車站取車</div><div class="event-name-jp">自駕開始・福岡 → 鹿兒島</div></div></div>
+            <div class="event-desc">租車後開始長途自駕，沿九州自動車道南下約 3 小時</div>
+            <div class="event-tags"><span class="tag transport">🚗 自駕</span><span class="tag note">⏱️ 約3小時</span></div>
+          </div>
+        </div>
+        <div class="event-wrapper">
+          <div class="event-dot-col"><div class="event-dot" style="background:#ff6b9d"></div><div class="event-time">19:00</div></div>
+          <div class="event-card food">
+            <div class="event-card-header"><div><div class="event-name">鹿兒島市區晚餐</div><div class="event-name-jp">鹿児島市内</div></div></div>
+            <div class="event-desc">抵達鹿兒島市區，品嚐在地名物</div>
+            <div class="event-tags"><span class="tag food">🍖 晚餐</span><span class="tag note">黑豬涮涮鍋推薦</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== DAY 3 ===== -->
+    <div class="day-content" id="day2" style="display:none">
+      <div class="day-header"><div class="day-header-icon">🌋</div><div class="day-header-text"><div class="date">7月7日（二）鹿兒島・霧島</div><div class="subtitle">火山近距離・神社深度遊</div></div></div>
+      <div class="timeline">
+        <div class="event-wrapper">
+          <div class="event-dot-col"><div class="event-dot" style="background:#fbbf24"></div><div class="event-time">08:30</div></div>
+          <div class="event-card nature">
+            <div class="event-card-header"><div><div class="event-name">櫻島環島</div><div class="event-name-jp">桜島・湯之平展望所・赤水展望所</div></div></div>
+            <div class="event-desc">近距離拍攝活火山，壯觀震撼！搭乘渡輪前往（15分鐘）</div>
+            <div class="event-tags"><span class="tag note">🌋 火山</span><span class="tag sightseeing">📸 攝影</span></div>
+            <div class="recommend"><div class="recommend-title">🎯 推薦地點</div>
+              <div class="recommend-item">湯之平展望所 — 距火山口最近的展望台</div>
+              <div class="recommend-item">有村熔岩展望所 — 1946年熔岩地形</div>
+              <div class="recommend-item">櫻島小蘿蔔直售所 — 世界最小蘿蔔</div>
+            </div>
+          </div>
+        </div>
+        <div class="event-wrapper">
+          <div class="event-dot-col"><div class="event-dot" style="background:#fbbf24"></div><div class="event-time">10:00</div></div>
+          <div class="event-card nature">
+            <div class="event-card-header"><div><div class="event-name">城山展望台</div><div class="event-name-jp">城山展望台</div></div><span class="event-free">免費</span></div>
+            <div class="event-desc">拍攝市區全景與桜島合影，鹿兒島最佳拍攝點</div>
+            <div class="event-tags"><span class="tag sightseeing">👀 展望</span><span class="tag free">免費</span></div>
+          </div>
+        </div>
+        <div class="event-wrapper">
+          <div class="event-dot-col"><div class="event-dot" style="background:#ff6b9d"></div><div class="event-time">12:00</div></div>
+          <div class="event-card food">
+            <div class="event-card-header"><div><div class="event-name">仙巖園・午餐</div><div class="event-name-jp">仙巌園</div></div></div>
+            <div class="event-desc">島津家別邸庭園，可眺望桜島壯闊景色，園內享用鹿兒島黑豬料理</div>
+            <div class="event-tags"><span class="tag sightseeing">🌿 庭園</span><span class="tag food">🍱 午餐</span></div>
+          </div>
+        </div>
+        <div class="transport-card">🚗 自駕 40分鐘 → 霧島</div>
+        <div class="event-wrapper">
+          <div class="event-dot-col"><div class="event-dot" style="background:#c084fc"></div><div class="event-time">14:00</div></div>
+          <div class="event-card sightseeing">
+            <div class="event-card-header"><div><div class="event-name">霧島神宮・高千穗牧場</div><div class="event-name-jp">霧島神宮・高千穂牧場</div></div></div>
+            <div class="event-desc">神話之地的莊嚴神社，再到高千穗牧場喝新鮮牛奶、吃霜淇淋！</div>
+            <div class="event-tags"><span class="tag sightseeing">⛩️ 神社</span><span class="tag food">🍦 甜點</span></div>
+            <div class="recommend"><div class="recommend-title">🎯 推薦</div>
+              <div class="recommend-item">高千穗牧場霜淇淋 — 必吃！濃郁奶香</div>
+              <div class="recommend-item">霧島神宮本殿 — 國寶級朱紅社殿</div>
+            </div>
+          </div>
+        </div>
+        <div class="event-wrapper">
+          <div class="event-dot-col"><div class="event-dot" style="background:#4ade80"></div><div class="event-time">16:00</div></div>
+          <div class="event-card hotel">
+            <div class="event-card-header"><div><div class="event-name">界 霧島 Check-in</div><div class="event-name-jp">星野リゾート 界霧島</div></div></div>
+            <div class="event-desc">星野集團旅館，溫泉浸泡後享用會席料理晚餐</div>
+            <div class="event-tags"><span class="tag free">♨️ 溫泉</span><span class="tag food">🍽️ 會席料理</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== DAY 4 ===== -->
+    <div class="day-content" id="day3" style="display:none">
+      <div class="day-header"><div class="day-header-icon">🏞️</div><div class="day-header-text"><div class="date">7月8日（三）高千穗峽 → 熊本</div><div class="subtitle">宮崎秘境・還車市區</div></div></div>
+      <div class="timeline">
+        <div class="event-wrapper">
+          <div class="event-dot-col"><div class="event-dot" style="background:#38bdf8"></div><div class="event-time">08:30</div></div>
+          <div class="event-card transport">
+            <div class="event-card-header"><div><div class="event-name">前往高千穗峽</div><div class="event-name-jp">霧島 → 高千穂峡（宮崎県）</div></div></div>
+            <div class="event-desc">山路風景極佳，約 2.5 小時車程，沿途可停車拍照</div>
+            <div class="event-tags"><span class="tag transport">🚗 自駕</span><span class="tag note">⏱️ 約2.5小時</span></div>
+          </div>
+        </div>
+        <div class="event-wrapper">
+          <div class="event-dot-col"><div class="event-dot" style="background:#fbbf24"></div><div class="event-time">11:30</div></div>
+          <div class="event-card nature">
+            <div class="event-card-header"><div><div class="event-name">高千穗峽</div><div class="event-name-jp">高千穂峡・真名井の滝</div></div></div>
+            <div class="event-desc">日本百景！划船穿越峽谷、仰望真名井瀑布，人生難忘體驗</div>
+            <div class="event-tags"><span class="tag note">🚣 划船</span><span class="tag sightseeing">💧 瀑布</span><span class="tag note">⚠️ 提前預約</span></div>
+            <div class="recommend"><div class="recommend-title">🎯 重要提醒</div>
+              <div class="recommend-item">划船務必提前網路預約（常常額滿！）</div>
+              <div class="recommend-item">真名井瀑布從船上仰望最美</div>
+              <div class="recommend-item">高千穗神社 — 夜神楽奉納表演</div>
+            </div>
+          </div>
+        </div>
+        <div class="transport-card">🚗 自駕 2小時 → 熊本市區</div>
+        <div class="event-wrapper">
+          <div class="event-dot-col"><div class="event-dot" style="background:#38bdf8"></div><div class="event-time">16:30</div></div>
+          <div class="event-card transport">
+            <div class="event-card-header"><div><div class="event-name">熊本還車</div><div class="event-name-jp">熊本市内レンタカー返却</div></div></div>
+            <div class="event-desc">至熊本市內還車，之後以路面電車 / 步行遊覽</div>
+            <div class="event-tags"><span class="tag transport">🚗 還車</span></div>
+          </div>
+        </div>
+        <div class="event-wrapper">
+          <div class="event-dot-col"><div class="event-dot" style="background:#ff6b9d"></div><div class="event-time">19:00</div></div>
+          <div class="event-card food">
+            <div class="event-card-header"><div><div class="event-name">熊本下通・晚餐</div><div class="event-name-jp">熊本下通アーケード</div></div></div>
+            <div class="event-desc">熊本最繁華商店街，享用馬肉刺身或燒肉</div>
+            <div class="event-tags"><span class="tag food">🐴 馬肉</span><span class="tag food">🔥 燒肉</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== DAY 5 ===== -->
+    <div class="day-content" id="day4" style="display:none">
+      <div class="day-header"><div class="day-header-icon">🐻</div><div class="day-header-text"><div class="date">7月9日（四）阿蘇・熊本深度遊</div><div class="subtitle">活火山奇景・在地名物</div></div></div>
+      <div class="timeline">
+        <div class="event-wrapper">
+          <div class="event-dot-col"><div class="event-dot" style="background:#c084fc"></div><div class="event-time">09:00</div></div>
+          <div class="event-card sightseeing">
+            <div class="event-card-header"><div><div class="event-name">熊本城</div><div class="event-name-jp">熊本城・天守閣</div></div></div>
+            <div class="event-desc">日本三大名城之一，2016地震後修復的壯闊天守閣，別稱「銀杏城」</div>
+            <div class="event-tags"><span class="tag sightseeing">🏯 城堡</span><span class="tag note">💴 ¥800</span></div>
+            <div class="recommend"><div class="recommend-title">🎯 推薦</div>
+              <div class="recommend-item">加藤神社 — 免費眺望熊本城最佳視角</div>
+              <div class="recommend-item">櫻之馬場 城彩苑 — 熊本伴手禮必買</div>
+            </div>
+            <div class="action-btns">
+              <div class="action-btn">🗺️ 導航</div>
+              <div class="action-btn">🍽️ 附近餐廳</div>
+              <div class="action-btn">📍 附近景點</div>
+            </div>
+          </div>
+        </div>
+        <div class="transport-card">🚌 路面電車 20分鐘 → 水前寺</div>
+        <div class="event-wrapper">
+          <div class="event-dot-col"><div class="event-dot" style="background:#c084fc"></div><div class="event-time">11:00</div></div>
+          <div class="event-card sightseeing">
+            <div class="event-card-header"><div><div class="event-name">水前寺成趣園</div><div class="event-name-jp">水前寺成趣園</div></div></div>
+            <div class="event-desc">以富士山為主題的桃山式庭園，清澈湧泉池倒映山影，格外清幽</div>
+            <div class="event-tags"><span class="tag sightseeing">🌿 庭園</span><span class="tag note">💴 ¥400</span></div>
+          </div>
+        </div>
+        <div class="event-wrapper">
+          <div class="event-dot-col"><div class="event-dot" style="background:#ff6b9d"></div><div class="event-time">12:30</div></div>
+          <div class="event-card food">
+            <div class="event-card-header"><div><div class="event-name">午餐：太平燕</div><div class="event-name-jp">太平燕（たいぴーえん）</div></div></div>
+            <div class="event-desc">熊本獨有名物！春雨加蔬菜、蛋、海鮮的清淡湯麵，是當地學生的靈魂食物</div>
+            <div class="event-tags"><span class="tag food">🍜 熊本名物</span><span class="tag note">🌟 必吃</span></div>
+            <div class="recommend"><div class="recommend-title">🎯 推薦店家</div>
+              <div class="recommend-item">紅蘭亭 — 太平燕發祥老店，必訂位</div>
+              <div class="recommend-item">桂花拉麵 — 木香拉麵另一選擇</div>
+            </div>
+          </div>
+        </div>
+        <div class="transport-card">🚌 路線巴士 約1小時 → 阿蘇</div>
+        <div class="event-wrapper">
+          <div class="event-dot-col"><div class="event-dot" style="background:#fbbf24"></div><div class="event-time">14:00</div></div>
+          <div class="event-card nature">
+            <div class="event-card-header"><div><div class="event-name">米塚火山口</div><div class="event-name-jp">米塚・阿蘇草原</div></div><span class="event-free">免費</span></div>
+            <div class="event-desc">完美圓錐形的小火山，翠綠草原無邊無際，放牧馬兒悠閒漫步，如夢似幻</div>
+            <div class="event-tags"><span class="tag note">🌋 火山</span><span class="tag sightseeing">🐎 草原</span><span class="tag free">免費</span></div>
+          </div>
+        </div>
+        <div class="event-wrapper">
+          <div class="event-dot-col"><div class="event-dot" style="background:#fbbf24"></div><div class="event-time">15:30</div></div>
+          <div class="event-card nature">
+            <div class="event-card-header"><div><div class="event-name">大觀峰展望台</div><div class="event-name-jp">大観峰展望台</div></div><span class="event-free">免費</span></div>
+            <div class="event-desc">360度眺望阿蘇火山群全景！阿蘇五岳一字排開，被稱為「睡佛」，傍晚光線最美</div>
+            <div class="event-tags"><span class="tag sightseeing">👀 360°展望</span><span class="tag free">免費</span><span class="tag note">📸 打卡必來</span></div>
+            <div class="recommend"><div class="recommend-title">🎯 推薦</div>
+              <div class="recommend-item">阿蘇五岳連峰 — 傍晚黃金時刻最壯觀</div>
+              <div class="recommend-item">展望台牛奶霜淇淋 — 阿蘇牧場直送</div>
+            </div>
+            <div class="action-btns">
+              <div class="action-btn">🗺️ 導航</div>
+              <div class="action-btn">🍦 附近美食</div>
+              <div class="action-btn">📍 附近景點</div>
+            </div>
+          </div>
+        </div>
+        <div class="transport-card">🚌 返回 約1小時 → 熊本市區</div>
+        <div class="event-wrapper">
+          <div class="event-dot-col"><div class="event-dot" style="background:#ff6b9d"></div><div class="event-time">19:30</div></div>
+          <div class="event-card food">
+            <div class="event-card-header"><div><div class="event-name">晚餐：辛子蓮藕 / 馬刺</div><div class="event-name-jp">熊本名物ディナー</div></div></div>
+            <div class="event-desc">熊本最後一晚！必吃辛子蓮藕與馬肉刺身，搭配球磨燒酒</div>
+            <div class="event-tags"><span class="tag food">🍽️ 熊本名物</span><span class="tag note">✨ 最後一晚</span></div>
+            <div class="recommend"><div class="recommend-title">🎯 推薦</div>
+              <div class="recommend-item">辛子蓮藕 — 熊本三大名物，麻辣清脆</div>
+              <div class="recommend-item">馬刺（巴奶油部位）— 熊本最高級馬肉</div>
+              <div class="recommend-item">下通購物 — 買熊本熊限定商品！</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== DAY 6 ===== -->
+    <div class="day-content" id="day5" style="display:none">
+      <div class="day-header"><div class="day-header-icon">🏠</div><div class="day-header-text"><div class="date">7月10日（五）返程日</div><div class="subtitle">最後巡禮・回高雄</div></div></div>
+      <div class="timeline">
+        <div class="event-wrapper">
+          <div class="event-dot-col"><div class="event-dot" style="background:#c084fc"></div><div class="event-time">08:30</div></div>
+          <div class="event-card sightseeing">
+            <div class="event-card-header"><div><div class="event-name">熊本城最後巡禮</div><div class="event-name-jp">熊本城・桜の馬場 城彩苑</div></div></div>
+            <div class="event-desc">趁早晨人少再拍熊本城，至城彩苑買熊本限定伴手禮</div>
+            <div class="event-tags"><span class="tag sightseeing">🛍️ 購物</span><span class="tag note">帶走伴手禮</span></div>
+            <div class="recommend"><div class="recommend-title">🎯 必買伴手禮</div>
+              <div class="recommend-item">熊本熊限定商品（只有熊本才有！）</div>
+              <div class="recommend-item">辛子蓮藕真空包裝</div>
+              <div class="recommend-item">陣太鼓和菓子</div>
+            </div>
+          </div>
+        </div>
+        <div class="event-wrapper">
+          <div class="event-dot-col"><div class="event-dot" style="background:#38bdf8"></div><div class="event-time">09:45</div></div>
+          <div class="event-card transport">
+            <div class="event-card-header"><div><div class="event-name">機場接駁巴士</div><div class="event-name-jp">熊本市内 → 阿蘇くまもと空港</div></div></div>
+            <div class="event-desc">搭乘巴士前往阿蘇熊本機場 (KMJ)，約 50 分鐘</div>
+            <div class="event-tags"><span class="tag transport">🚌 接駁</span><span class="tag note">⏱️ 約50分</span></div>
+          </div>
+        </div>
+        <div class="event-wrapper">
+          <div class="event-dot-col"><div class="event-dot" style="background:#38bdf8"></div><div class="event-time">11:40</div></div>
+          <div class="event-card transport">
+            <div class="event-card-header"><div><div class="event-name">IT767 起飛</div><div class="event-name-jp">阿蘇熊本機場 → 高雄小港</div></div></div>
+            <div class="event-desc">搭乘台灣虎航 IT767，約 1.5 小時抵達高雄</div>
+            <div class="event-tags"><span class="tag transport">✈️ 返程</span></div>
+          </div>
+        </div>
+        <div class="event-wrapper">
+          <div class="event-dot-col"><div class="event-dot" style="background:#4ade80"></div><div class="event-time">13:15</div></div>
+          <div class="event-card hotel">
+            <div class="event-card-header"><div><div class="event-name">抵達高雄小港機場</div><div class="event-name-jp">高雄國際空港・旅程結束</div></div></div>
+            <div class="event-desc">歡迎回家！九州六天五夜完美收官 🎉</div>
+            <div class="event-tags"><span class="tag free">🏠 到家</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- end itinerary-list -->
+
+  <!-- OVERVIEW -->
+  <div class="overview" id="overviewView">
+    <div class="trip-overview-card">
+      <h3>📍 城市路線</h3>
+      <div class="city-row"><span>🛫</span><span>高雄小港機場</span><span class="city-dates">7/5 出發</span></div>
+      <div class="city-row"><span>🏯</span><span>福岡市區</span><span class="city-dates">7/5–7/6</span></div>
+      <div class="city-row"><span>🌋</span><span>鹿兒島・霧島</span><span class="city-dates">7/6–7/7</span></div>
+      <div class="city-row"><span>🏞️</span><span>高千穗峽（宮崎）</span><span class="city-dates">7/8 過境</span></div>
+      <div class="city-row"><span>🐻</span><span>熊本市區・阿蘇</span><span class="city-dates">7/8–7/10</span></div>
+      <div class="city-row"><span>🛬</span><span>高雄小港機場</span><span class="city-dates">7/10 返程</span></div>
+    </div>
+    <div class="summary-grid">
+      <div class="summary-card"><div class="s-label">旅遊天數</div><div class="s-value">6<span class="s-unit">天</span></div></div>
+      <div class="summary-card"><div class="s-label">同行人數</div><div class="s-value">4<span class="s-unit">名</span></div></div>
+      <div class="summary-card"><div class="s-label">景點數量</div><div class="s-value">18<span class="s-unit">個</span></div></div>
+      <div class="summary-card"><div class="s-label">城市數量</div><div class="s-value">4<span class="s-unit">座</span></div></div>
+    </div>
+    <div class="trip-overview-card">
+      <h3>✅ 行前注意事項</h3>
+      <div class="recommend-item" style="color:var(--text);font-size:12px;padding:5px 0 5px 14px">⚠️ 高千穗峽划船 <strong>務必提前網路預約</strong></div>
+      <div class="recommend-item" style="color:var(--text);font-size:12px;padding:5px 0 5px 14px">🚗 自駕需備好國際駕照，建議選 Toyota 或 Nissan</div>
+      <div class="recommend-item" style="color:var(--text);font-size:12px;padding:5px 0 5px 14px">🛣️ 九州高速公路需 ETC 卡或現金繳費</div>
+      <div class="recommend-item" style="color:var(--text);font-size:12px;padding:5px 0 5px 14px">💴 建議攜帶日幣現金，山區很多小店不收刷卡</div>
+      <div class="recommend-item" style="color:var(--text);font-size:12px;padding:5px 0 5px 14px">☀️ 7月高溫，防曬乳、帽子、攜帶水壺必備</div>
+      <div class="recommend-item" style="color:var(--text);font-size:12px;padding:5px 0 5px 14px">📱 推薦下載 Google Maps、Tabelog、じゃらん</div>
+    </div>
+  </div>
+
+  <div class="spacer"></div>
+</div>
+
+<!-- Bottom Nav -->
+<div class="bottom-nav">
+  <div class="nav-item active"><div class="nav-icon">📋</div><div class="nav-label">行程</div></div>
+  <div class="nav-item"><div class="nav-icon">🗺️</div><div class="nav-label">地圖</div></div>
+  <div class="nav-add"><div class="nav-add-btn">＋</div></div>
+  <div class="nav-item"><div class="nav-icon">💰</div><div class="nav-label">費用</div></div>
+  <div class="nav-item"><div class="nav-icon">⚙️</div><div class="nav-label">設定</div></div>
+</div>
+
+<script>
+  // Service Worker 註冊
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
+
+  // iOS 安裝提示
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const isStandalone = window.navigator.standalone;
+  if (isIOS && !isStandalone) {
+    const banner = document.getElementById('install-banner');
+    banner.style.display = 'block';
+    banner.addEventListener('click', () => banner.style.display = 'none');
+    setTimeout(() => { banner.style.display = 'none'; }, 8000);
+    // 調整 header 位置避免被 banner 擋住
+    document.querySelector('.header').style.top = banner.offsetHeight + 'px';
+  }
+
+  function switchDay(index) {
+    document.querySelectorAll('.day-content').forEach(d => d.style.display = 'none');
+    document.querySelectorAll('.day-tab').forEach(t => t.classList.remove('active'));
+    document.getElementById('day' + index).style.display = 'block';
+    document.querySelectorAll('.day-tab')[index].classList.add('active');
+    const cards = document.getElementById('day' + index).querySelectorAll('.event-wrapper');
+    cards.forEach((card, i) => {
+      card.style.animation = 'none';
+      card.offsetHeight;
+      card.style.animation = '';
+      card.style.animationDelay = (i * 0.06) + 's';
+    });
+    document.querySelector('.content').scrollTop = 0;
+    window.scrollTo(0, 0);
+  }
+
+  function showView(view) {
+    if (view === 'itinerary') {
+      document.getElementById('itineraryView').classList.remove('hidden');
+      document.getElementById('overviewView').classList.remove('active');
+      document.getElementById('btnItinerary').classList.add('active');
+      document.getElementById('btnOverview').classList.remove('active');
+    } else {
+      document.getElementById('itineraryView').classList.add('hidden');
+      document.getElementById('overviewView').classList.add('active');
+      document.getElementById('btnOverview').classList.add('active');
+      document.getElementById('btnItinerary').classList.remove('active');
+    }
+  }
+</script>
+</body>
+</html>
